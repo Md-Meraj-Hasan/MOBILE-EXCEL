@@ -2144,23 +2144,31 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                     AlertDialog.Builder(this)
                         .setTitle(category)
                         .setItems(choices) { _, index ->
-                            val address = targetAddress.trim().uppercase(Locale.US)
-                            if (!Regex("^[A-Z]+[0-9]+$").matches(address)) {
-                                status.text = "Select a valid cell to insert the symbol"
+                            val anchor = targetAddress.trim().uppercase(Locale.US)
+                            val targets = selectedRangeCells
+                                .map { it.trim().uppercase(Locale.US) }
+                                .distinct()
+                                .ifEmpty { listOf(anchor) }
+                            if (targets.isEmpty() || targets.any { !Regex("^[A-Z]+[0-9]+$").matches(it) }) {
+                                status.text = "Select a valid cell range to insert the symbol"
                                 return@setItems
                             }
+                            // Record one undo step for the entire range operation.
                             val history = symbolUndoHistory.getOrPut(sheetName) { mutableListOf() }
                             history.add(cellSymbols[sheetName]?.toMap() ?: emptyMap())
                             symbolRedoHistory.getOrPut(sheetName) { mutableListOf() }.clear()
-                            cellSymbols.getOrPut(sheetName) { mutableMapOf() }[address] =
-                                CellSymbol(choices[index], rangePlacementAtEnd)
-                            if (sheetName == this@MainActivity.sheetName) {
+                            val decorations = cellSymbols.getOrPut(sheetName) { mutableMapOf() }
+                            targets.forEach { address ->
+                                decorations[address] = CellSymbol(choices[index], rangePlacementAtEnd)
+                            }
+                            targets.forEach { address ->
                                 cellViews[address]?.text = gridDisplayWithSymbols(address)
                             }
                             persistLastWorkbook()
-                            status.text = "Symbol added visually at " +
+                            val targetLabel = selectedRangeLabel?.takeIf { selectedRangeCells.isNotEmpty() } ?: anchor
+                            status.text = "Symbol added visually to $targetLabel · ${targets.size} cells at " +
                                 (if (rangePlacementAtEnd) "end" else "start") +
-                                " of $address. Cell value and calculations are unchanged."
+                                ". Cell values and calculations are unchanged."
                         }
                         .setNegativeButton("Cancel", null)
                         .show()
