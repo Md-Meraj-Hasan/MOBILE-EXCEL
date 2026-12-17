@@ -536,14 +536,35 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             setTextColor(if (darkMode) Color.WHITE else themedCellTextColor(Color.rgb(24,32,39)))
             setHintTextColor(if (darkMode) Color.rgb(205,215,230) else Color.rgb(126,143,133))
             setText(data[selected].orEmpty())
+            // The keyboard action is a formula-apply command only. Ordinary values
+            // are committed by the existing keyboard-hidden callback below.
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    val isFormula = s?.toString()?.trimStart()?.startsWith("=") == true
+                    imeOptions = (if (isFormula) android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                        else android.view.inputmethod.EditorInfo.IME_ACTION_NONE) or
+                        android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
             setOnClickListener {
                 requestFocus()
                 (getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
                     ?.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
+            onFocusChangeListener = android.view.View.OnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) {
+                    // Reuse the established keyboard-hide commit path for both values and formulas.
+                    activeInlineCommit = { applyFormula() }
+                }
+            }
             setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
-                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
+                val isFormula = text?.toString()?.trimStart()?.startsWith("=") == true
+                if (isFormula &&
+                    (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                     actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO)) {
                     applyFormula()
                     clearFocus()
                     true
@@ -3035,6 +3056,9 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             }.showProfessional()
     }
     private fun applyFormula() {
+        // Consume the formula-bar edit session so the keyboard-hide listener cannot
+        // commit the same edit a second time after Done was pressed.
+        activeInlineCommit = null
         val editedAddress = selected
         putCell(editedAddress, formula.text.toString())
         // Formula-bar edits use the same dependency-only path as inline cell edits.
