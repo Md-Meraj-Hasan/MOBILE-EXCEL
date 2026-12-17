@@ -422,7 +422,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             setPadding(dp(6), dp(5), dp(6), dp(5))
             setBackgroundColor(themedColor(Color.rgb(17, 94, 57)))
         }
-        listOf("File", "Home", "Insert", "Format", "Data", "View", "Advanced").forEach { label ->
+        listOf("File", "Home", "Insert", "Format", "Data", "View").forEach { label ->
             val button = tool(label) { showTopMenu(label) }.apply {
                 textSize = 13f
                 minHeight = dp(34)
@@ -882,6 +882,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 "Font size…" to { chooseFontSize() },
                 "Alignment…" to { chooseAlignmentForTargets(listOf(selected), selected) },
                 "Number format…" to { chooseNumberFormat() },
+                "Conditional Formatting…" to { conditionalFormattingMenu() },
                 "Clear formatting" to { clearFormattingSelection() }
             )
             "Data" -> listOf(
@@ -889,18 +890,13 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 "Filter column…" to { filterMenu() },
                 "Clear filter" to { filterColumn = null; filterText = null; filterCriteria.clear(); filterAllColumns = false; refreshFilterVisibility() },
                 "Find / Replace…" to { findReplaceMenu() },
-                "Workbook data range info" to { val used = usedRange(); status.text = "Used range: A1:${colName(used.second)}${used.first}" },
-                "Clear formatting" to { clearFormattingSelection() }
-            )
-            "Advanced" -> listOf(
-                "Open Full Advanced Tools (Web)" to { startActivity(Intent(this, FlaskActivity::class.java)) },
-                "Conditional Formatting…" to { conditionalFormattingMenu() },
                 "Data Validation…" to { dataValidationMenu() },
                 "Data Cleaning…" to { dataCleaningMenu() },
                 "Filter by Cell Colour" to { filterByCellColour() },
-                "Clear Advanced Filters" to { clearAdvancedFilters() },
+                "Clear Filters" to { clearFilters() },
                 "Pivot Summary…" to { pivotSummaryMenu(false) },
                 "Dashboard Builder…" to { pivotSummaryMenu(true) },
+                "Workbook data range info" to { val used = usedRange(); status.text = "Used range: A1:${colName(used.second)}${used.first}" },
                 "Clear formatting" to { clearFormattingSelection() }
             )
             "Formula" -> listOf("Insert function…" to { formulaPickerMenu() }, "Formula help" to { formulaHelp() }, "Formula examples" to { formulaHelp() }, "Clear formatting" to { clearFormattingSelection() })
@@ -925,7 +921,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             
             "Insert 10 rows at selection" to "＋ 10 Rows", "Table tools…" to "Table", "Shapes…" to "Shapes", "Symbols…" to "Symbols", "AI Auto Fill…" to "AI-Fill", "Table styles…" to "Styles",
             "Sort column A → Z" to "Sort A→Z", "Filter column…" to "Filter", "Clear filter" to "Clear filter", "Find / Replace…" to "Find",
-            "Workbook data range info" to "Range info", "Open Full Advanced Tools (Web)" to "Full Tools", "Conditional Formatting…" to "Conditional", "Data Validation…" to "Validation", "Data Cleaning…" to "Clean Data", "Filter by Cell Colour" to "Filter Colour", "Clear Advanced Filters" to "Clear Filters", "Pivot Summary…" to "Pivot", "Dashboard Builder…" to "Dashboard", "Insert function…" to "ƒx Insert", "Formula help" to "ƒx Help",
+            "Workbook data range info" to "Range info", "Conditional Formatting…" to "Conditional", "Data Validation…" to "Validation", "Data Cleaning…" to "Clean Data", "Filter by Cell Colour" to "Filter Colour", "Clear Filters" to "Clear Filters", "Pivot Summary…" to "Pivot", "Dashboard Builder…" to "Dashboard", "Insert function…" to "ƒx Insert", "Formula help" to "ƒx Help",
             "Workbook info" to "Info", "Refresh current sheet formulas" to "↻ Refresh"
         )
         items.forEach { item ->
@@ -3800,7 +3796,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         }.setNegativeButton("Cancel", null).showProfessional()
     }
 
-    private fun clearAdvancedFilters() {
+    private fun clearFilters() {
         filterColumn = null
         filterText = null
         filterCriteria.clear()
@@ -3809,7 +3805,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             rowView.visibility = android.view.View.VISIBLE
         }
         refreshFilterVisibility()
-        status.text = "Advanced filters cleared"
+        status.text = "Filters cleared"
     }
 
     private fun filterByCellColour() {
