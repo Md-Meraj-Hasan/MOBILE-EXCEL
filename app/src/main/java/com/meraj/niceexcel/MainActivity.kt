@@ -1939,7 +1939,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             setTextColor(themedColor(Color.rgb(35,70,50)))
         })
         val rangeInput = EditText(this).apply {
-            singleLine = true
+            setSingleLine(true)
             textSize = 15f
             hint = "e.g. A1:A20 or B2:F10"
             setText(selectedRangeLabel?.takeIf { selectedRangeCells.isNotEmpty() } ?: selected)
