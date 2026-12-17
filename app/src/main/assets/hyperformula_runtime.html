@@ -44,6 +44,87 @@
     flush('');
     return output;
   }
+
+  // Excel compatibility shims for functions that differ across calculation engines.
+  // Rewrites are applied only to the in-memory formula sent to HyperFormula; the
+  // user's original formula text remains untouched in the workbook.
+  function splitCompatibilityArgs(source) {
+    const args = []; let start = 0, depth = 0, quoted = false;
+    for (let i = 0; i < source.length; i++) {
+      const ch = source[i];
+      if (ch === '"') {
+        if (quoted && source[i + 1] === '"') { i++; continue; }
+        quoted = !quoted;
+      } else if (!quoted) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+        else if (ch === ',' && depth === 0) { args.push(source.slice(start, i).trim()); start = i + 1; }
+      }
+    }
+    args.push(source.slice(start).trim());
+    return args;
+  }
+  function rewriteCompatibilityExpression(expression) {
+    let output = '', i = 0;
+    while (i < expression.length) {
+      const ch = expression[i];
+      if (ch === '"') {
+        const start = i++;
+        while (i < expression.length) {
+          if (expression[i] === '"' && expression[i + 1] === '"') { i += 2; continue; }
+          if (expression[i++] === '"') break;
+        }
+        output += expression.slice(start, i);
+        continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        const start = i++;
+        while (i < expression.length && /[A-Za-z0-9_.]/.test(expression[i])) i++;
+        const name = expression.slice(start, i);
+        let open = i;
+        while (open < expression.length && /\s/.test(expression[open])) open++;
+        if (expression[open] === '(') {
+          let depth = 0, quoted = false, end = -1;
+          for (let j = open; j < expression.length; j++) {
+            const c = expression[j];
+            if (c === '"') {
+              if (quoted && expression[j + 1] === '"') { j++; continue; }
+              quoted = !quoted;
+            } else if (!quoted) {
+              if (c === '(') depth++;
+              else if (c === ')' && --depth === 0) { end = j; break; }
+            }
+          }
+          if (end >= 0) {
+            const args = splitCompatibilityArgs(expression.slice(open + 1, end))
+              .map(rewriteCompatibilityExpression);
+            const fn = name.toUpperCase();
+            if (fn === 'INT' && args.length === 1) {
+              const value = args[0];
+              output += 'IF((' + value + ')<0,-ROUNDUP(ABS(' + value + '),0),ROUNDDOWN(' + value + ',0))';
+            } else if (fn === 'RANK.EQ' && args.length >= 2 && args.length <= 3) {
+              const order = args.length === 3 && args[2] !== '' ? args[2] : '0';
+              output += 'COUNTIF(' + args[1] + ',IF((' + order + ')=0,">","<")&(' + args[0] + '))+1';
+            } else {
+              output += name + '(' + args.join(',') + ')';
+            }
+            i = end + 1;
+            continue;
+          }
+        }
+        output += name;
+        continue;
+      }
+      output += ch;
+      i++;
+    }
+    return output;
+  }
+  function normalizeExcelCompatibility(value) {
+    if (typeof value !== 'string' || value.charAt(0) !== '=') return value;
+    const normalized = normalizeFormulaBooleans(value);
+    return '=' + rewriteCompatibilityExpression(normalized.slice(1));
+  }
   const normalize = (value) => {
     if (value === null || value === undefined) return '';
     if (Array.isArray(value)) return value.map(normalize);
@@ -74,7 +155,7 @@
       const matrix = new Array(maxRow);
       for (const [pos, raw] of parsed) {
         if (!matrix[pos.row]) matrix[pos.row] = [];
-        matrix[pos.row][pos.col] = raw === '' ? null : normalizeFormulaBooleans(raw);
+        matrix[pos.row][pos.col] = raw === '' ? null : normalizeExcelCompatibility(raw);
         inputCells++;
       }
       allocatedRowSlots += matrix.reduce((total, row) => total + (row ? row.length : 0), 0);
@@ -174,7 +255,7 @@
           if (sheetId === undefined || !pos || pos.row >= 10000 || pos.col >= 512) continue;
           if (!/^=SUBTOTAL\s*\(/i.test(String(item.formula || '').trim())) continue;
           const filteredFormula = filteredSubtotalFormula(item.formula, item.sheet, visibleRowsBySheet, payload.formulas);
-          const engineFormula = filteredFormula || normalizeFormulaBooleans(item.formula);
+          const engineFormula = filteredFormula || normalizeExcelCompatibility(item.formula);
           engine.setCellContents({ sheet: sheetId, row: pos.row, col: pos.col }, [[engineFormula]]);
         }
         for (const item of payload.formulas || []) {
