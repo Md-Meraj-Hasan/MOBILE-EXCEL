@@ -882,7 +882,6 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 "Font size…" to { chooseFontSize() },
                 "Alignment…" to { chooseAlignmentForTargets(listOf(selected), selected) },
                 "Number format…" to { chooseNumberFormat() },
-                "Conditional Formatting…" to { conditionalFormattingMenu() },
                 "Clear formatting" to { clearFormattingSelection() }
             )
             "Data" -> listOf(
@@ -890,12 +889,6 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 "Filter column…" to { filterMenu() },
                 "Clear filter" to { filterColumn = null; filterText = null; filterCriteria.clear(); filterAllColumns = false; refreshFilterVisibility() },
                 "Find / Replace…" to { findReplaceMenu() },
-                "Data Validation…" to { dataValidationMenu() },
-                "Data Cleaning…" to { dataCleaningMenu() },
-                "Filter by Cell Colour" to { filterByCellColour() },
-                "Clear Filters" to { clearFilters() },
-                "Pivot Summary…" to { pivotSummaryMenu(false) },
-                "Dashboard Builder…" to { pivotSummaryMenu(true) },
                 "Workbook data range info" to { val used = usedRange(); status.text = "Used range: A1:${colName(used.second)}${used.first}" },
                 "Clear formatting" to { clearFormattingSelection() }
             )
@@ -921,7 +914,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             
             "Insert 10 rows at selection" to "＋ 10 Rows", "Table tools…" to "Table", "Shapes…" to "Shapes", "Symbols…" to "Symbols", "AI Auto Fill…" to "AI-Fill", "Table styles…" to "Styles",
             "Sort column A → Z" to "Sort A→Z", "Filter column…" to "Filter", "Clear filter" to "Clear filter", "Find / Replace…" to "Find",
-            "Workbook data range info" to "Range info", "Conditional Formatting…" to "Conditional", "Data Validation…" to "Validation", "Data Cleaning…" to "Clean Data", "Filter by Cell Colour" to "Filter Colour", "Clear Filters" to "Clear Filters", "Pivot Summary…" to "Pivot", "Dashboard Builder…" to "Dashboard", "Insert function…" to "ƒx Insert", "Formula help" to "ƒx Help",
+            "Workbook data range info" to "Range info", "Insert function…" to "ƒx Insert", "Formula help" to "ƒx Help",
             "Workbook info" to "Info", "Refresh current sheet formulas" to "↻ Refresh"
         )
         items.forEach { item ->
