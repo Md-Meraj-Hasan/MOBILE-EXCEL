@@ -519,7 +519,37 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         val formulaBar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(6),dp(4),dp(6),dp(4)); setBackgroundColor(themedSurface(Color.rgb(255,255,255))) }
         cellName=TextView(this).apply { text=selected; textSize=14f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER; setTextColor(if (darkMode) Color.WHITE else themedColor(Color.rgb(17,94,57))); setPadding(dp(10),dp(11),dp(10),dp(11)); setBackgroundColor(themedSurface(Color.rgb(225,242,232))) }
         formulaBar.addView(cellName)
-        formula=EditText(this).apply { setSingleLine(true); textSize=14f; hint="Enter value or formula"; inputType=InputType.TYPE_CLASS_TEXT; setPadding(dp(8),dp(3),dp(8),dp(3)); setBackgroundColor(themedSurface(Color.WHITE)); setTextColor(if (darkMode) Color.WHITE else themedCellTextColor(Color.rgb(24,32,39))); setHintTextColor(if (darkMode) Color.rgb(205,215,230) else Color.rgb(126,143,133)); setText(data[selected].orEmpty()); setOnEditorActionListener { _,_,_ -> applyFormula(); true } }
+        formula=EditText(this).apply {
+            setSingleLine(true)
+            textSize = 14f
+            hint = "Enter value or formula"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isCursorVisible = true
+            isLongClickable = true
+            setSelectAllOnFocus(false)
+            minHeight = dp(44)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setBackgroundColor(themedSurface(Color.WHITE))
+            setTextColor(if (darkMode) Color.WHITE else themedCellTextColor(Color.rgb(24,32,39)))
+            setHintTextColor(if (darkMode) Color.rgb(205,215,230) else Color.rgb(126,143,133))
+            setText(data[selected].orEmpty())
+            setOnClickListener {
+                requestFocus()
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
+                    applyFormula()
+                    clearFocus()
+                    true
+                } else false
+            }
+        }
         formulaBar.addView(formula,LinearLayout.LayoutParams(0,-2,1f))
         formulaBar.addView(TextView(this).apply { text="ƒx ▾"; textSize=12f; setTextColor(if (darkMode) Color.WHITE else themedColor(Color.rgb(17,94,57))); setPadding(dp(7),dp(10),dp(7),dp(10)); setOnClickListener { formulaPickerMenu() } })
         root.addView(formulaBar)
