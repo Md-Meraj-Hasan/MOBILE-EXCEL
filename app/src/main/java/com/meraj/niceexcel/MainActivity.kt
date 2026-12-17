@@ -197,6 +197,11 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
     private lateinit var grid: LinearLayout
     private lateinit var drawingOverlay: android.view.View
     private val nativeShapes = mutableMapOf<String, MutableList<NativeShape>>()
+    // Symbols are display-only cell decorations. They are never written to worksheet values.
+    private data class CellSymbol(val value: String, val atEnd: Boolean)
+    private val cellSymbols = mutableMapOf<String, MutableMap<String, CellSymbol>>()
+    private val symbolUndoHistory = mutableMapOf<String, MutableList<Map<String, CellSymbol>>>()
+    private val symbolRedoHistory = mutableMapOf<String, MutableList<Map<String, CellSymbol>>>()
     private var selectedNativeShape: NativeShape? = null
     private var draggingNativeShape: NativeShape? = null
     private var resizingNativeShape = false
@@ -1127,7 +1132,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         var needsFullLayout = false
         addresses.forEach { address ->
             val view = cellViews[address] ?: return@forEach
-            val text = gridDisplay(address)
+            val text = gridDisplayWithSymbols(address)
             val match = Regex("^([A-Z]+)(\\d+)$").matchEntire(address)
             val col = match?.groupValues?.get(1)?.let { columnIndex(it) } ?: -1
             if (col in lastColumnWidths.indices && text.length * 7 + 18 > lastColumnWidths[col]) {
@@ -1290,7 +1295,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         addresses.forEach { (cellAddress, row) ->
             val view = cellViews[cellAddress] ?: return@forEach
             view.layoutParams = (view.layoutParams ?: LinearLayout.LayoutParams(widthPx, dp(rowHeightPx(row)))).apply { width = widthPx }
-            view.text = gridDisplay(cellAddress)
+            view.text = gridDisplayWithSymbols(cellAddress)
             view.maxLines = rowLineCount(row)
             view.ellipsize = if (view.maxLines == 2) null else android.text.TextUtils.TruncateAt.END
             applyCellBackground(view, cellAddress, false)
@@ -1350,7 +1355,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             }
         }
         cellViews.forEach { (address, view) ->
-            view.text = gridDisplay(address)
+            view.text = gridDisplayWithSymbols(address)
             val st = sheetStyles[address]
             // Keep a deliberately selected font colour exactly as chosen.
             view.setTextColor(readableCellTextColor(address, st))
@@ -1431,7 +1436,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             }
             val match = addressPattern!!.matchEntire(address)
             val row = match?.groupValues?.get(1)?.toIntOrNull() ?: continue
-            val text = gridDisplay(address)
+            val text = gridDisplayWithSymbols(address)
             if (view.text.toString() != text) view.text = text
             val st = sheetStyles[address]
             // Do not let dark-theme conversion override an explicit cell font colour.
@@ -1647,7 +1652,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         line.addView(rowHeader)
         for (c in 0 until colLimit) {
             val address = "${colName(c)}$row"
-            val cell = makeCell(gridDisplay(address), columnWidths[c], false, address, rowHeight)
+            val cell = makeCell(gridDisplayWithSymbols(address), columnWidths[c], false, address, rowHeight)
             // In All Columns filter mode the frozen worksheet heading row is also
             // a filter target; tapping a heading opens that column's input dialog.
             if (row == 1 && filterAllColumns) {
@@ -1781,6 +1786,12 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         return if (splitAt > 0 && splitAt < raw.lastIndex) {
             raw.substring(0, splitAt) + "\n" + raw.substring(splitAt + 1).trimStart()
         } else raw
+    }
+
+    private fun gridDisplayWithSymbols(address: String): String {
+        val base = gridDisplay(address)
+        val decoration = cellSymbols[sheetName]?.get(address) ?: return base
+        return if (decoration.atEnd) base + decoration.value else decoration.value + base
     }
 
     private fun makeCell(value:String,width:Int,header:Boolean,key:String?,cellHeight:Int = 24):TextView {
@@ -2028,6 +2039,17 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             all.put(sheet, array)
         }
         root.put("nativeShapes", all)
+        val symbolSheets = org.json.JSONObject()
+        cellSymbols.forEach { (sheet, symbols) ->
+            val cells = org.json.JSONObject()
+            symbols.forEach { (address, decoration) ->
+                cells.put(address, org.json.JSONObject()
+                    .put("value", decoration.value)
+                    .put("atEnd", decoration.atEnd))
+            }
+            symbolSheets.put(sheet, cells)
+        }
+        root.put("cellSymbols", symbolSheets)
         return root.toString()
     }
 
@@ -2037,6 +2059,22 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         try {
             val root = org.json.JSONObject(raw)
             if (root.optInt("niceexcelNativeShapesVersion", 0) != 1) return
+            cellSymbols.clear()
+            val symbolSheets = root.optJSONObject("cellSymbols") ?: org.json.JSONObject()
+            val symbolSheetKeys = symbolSheets.keys()
+            while (symbolSheetKeys.hasNext()) {
+                val sheet = symbolSheetKeys.next()
+                val cells = symbolSheets.optJSONObject(sheet) ?: continue
+                val cellKeys = cells.keys()
+                val restored = mutableMapOf<String, CellSymbol>()
+                while (cellKeys.hasNext()) {
+                    val address = cellKeys.next()
+                    val item = cells.optJSONObject(address) ?: continue
+                    val value = item.optString("value")
+                    if (value.isNotEmpty()) restored[address] = CellSymbol(value, item.optBoolean("atEnd", true))
+                }
+                if (restored.isNotEmpty()) cellSymbols[sheet] = restored
+            }
             val all = root.optJSONObject("nativeShapes") ?: org.json.JSONObject()
             val keys = all.keys()
             while (keys.hasNext()) {
@@ -2103,13 +2141,23 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                     AlertDialog.Builder(this)
                         .setTitle(category)
                         .setItems(choices) { _, index ->
-                            val current = formula.text?.toString().orEmpty()
-                            val symbol = choices[index]
-                            val updated = if (rangePlacementAtEnd) current + symbol else symbol + current
-                            formula.setText(updated)
-                            formula.setSelection(updated.length)
-                            formula.requestFocus()
-                            status.text = "Symbol added at " + (if (rangePlacementAtEnd) "end" else "start") + " of " + targetAddress + " · press Enter to apply"
+                            val address = targetAddress.trim().uppercase(Locale.US)
+                            if (!Regex("^[A-Z]+[0-9]+$").matches(address)) {
+                                status.text = "Select a valid cell to insert the symbol"
+                                return@setItems
+                            }
+                            val history = symbolUndoHistory.getOrPut(sheetName) { mutableListOf() }
+                            history.add(cellSymbols[sheetName]?.toMap() ?: emptyMap())
+                            symbolRedoHistory.getOrPut(sheetName) { mutableListOf() }.clear()
+                            cellSymbols.getOrPut(sheetName) { mutableMapOf() }[address] =
+                                CellSymbol(choices[index], rangePlacementAtEnd)
+                            if (sheetName == this@MainActivity.sheetName) {
+                                cellViews[address]?.text = gridDisplayWithSymbols(address)
+                            }
+                            persistLastWorkbook()
+                            status.text = "Symbol added visually at " +
+                                (if (rangePlacementAtEnd) "end" else "start") +
+                                " of $address. Cell value and calculations are unchanged."
                         }
                         .setNegativeButton("Cancel", null)
                         .show()
@@ -2433,14 +2481,14 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 if (handoffToNextCell) {
                     // Update the previous cell's visible value immediately without scanning
                     // every populated cell before the next cursor appears.
-                    cell.text = gridDisplay(address)
+                    cell.text = gridDisplayWithSymbols(address)
                 } else {
                     refreshEditedCellColumn(address)
                     refreshRowHeightInPlace(address)
                     scheduleFormulaRecalculation(setOf("$sheetName!$address"))
                 }
             } else {
-                cell.text = gridDisplay(address)
+                cell.text = gridDisplayWithSymbols(address)
             }
             select(address)
             status.text = if (save) "Updated $sheetName!$address" else "Edit cancelled"
@@ -2736,7 +2784,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                         val formulaSheet = sheetAddress.substring(0, splitAt)
                         val address = sheetAddress.substring(splitAt + 1)
                         formulaDisplayCache[result.first] = result.second
-                        if (formulaSheet == sheetName) cellViews[address]?.text = result.second
+                        if (formulaSheet == sheetName) cellViews[address]?.text = gridDisplayWithSymbols(address)
                     }
                     if (hyperFormulaCalculation != null) {
                         // Replace spill cache only after a successful engine response.
@@ -2750,7 +2798,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                             val spillSheet = spillKey.substring(0, splitAt)
                             val spillAddress = spillKey.substring(splitAt + 1)
                             if (spillSheet == sheetName && data[spillAddress].isNullOrEmpty()) {
-                                cellViews[spillAddress]?.text = formulaSpillCache[spillKey].orEmpty()
+                                cellViews[spillAddress]?.text = gridDisplayWithSymbols(spillAddress)
                             }
                         }
                     }
@@ -2951,6 +2999,17 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             .hideSoftInputFromWindow(formula.windowToken, 0)
     }
     private fun undo() {
+        val symbolStack = symbolUndoHistory.getOrPut(sheetName) { mutableListOf() }
+        if (symbolStack.isNotEmpty()) {
+            symbolRedoHistory.getOrPut(sheetName) { mutableListOf() }
+                .add(cellSymbols[sheetName]?.toMap() ?: emptyMap())
+            val previousSymbols = symbolStack.removeAt(symbolStack.lastIndex)
+            cellSymbols[sheetName] = previousSymbols.toMutableMap()
+            render()
+            persistLastWorkbook()
+            status.text = "Undo symbol insertion"
+            return
+        }
         val stack = undoHistory.getOrPut(sheetName) { mutableListOf() }
         if (stack.isEmpty()) { status.text = "Nothing to undo"; return }
         redoHistory.getOrPut(sheetName) { mutableListOf() }.add(data.toMap())
@@ -2960,6 +3019,17 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         render(); formula.setText(data[selected].orEmpty()); status.text = "Undo complete"
     }
     private fun redo() {
+        val symbolStack = symbolRedoHistory.getOrPut(sheetName) { mutableListOf() }
+        if (symbolStack.isNotEmpty()) {
+            symbolUndoHistory.getOrPut(sheetName) { mutableListOf() }
+                .add(cellSymbols[sheetName]?.toMap() ?: emptyMap())
+            val nextSymbols = symbolStack.removeAt(symbolStack.lastIndex)
+            cellSymbols[sheetName] = nextSymbols.toMutableMap()
+            render()
+            persistLastWorkbook()
+            status.text = "Redo symbol insertion"
+            return
+        }
         val stack = redoHistory.getOrPut(sheetName) { mutableListOf() }
         if (stack.isEmpty()) { status.text = "Nothing to redo"; return }
         undoHistory.getOrPut(sheetName) { mutableListOf() }.add(data.toMap())
