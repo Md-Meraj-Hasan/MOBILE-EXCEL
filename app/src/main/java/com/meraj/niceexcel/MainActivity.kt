@@ -1906,12 +1906,74 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
     private fun showNativeShapesMenu() {
         val names = arrayOf("Rectangle", "Rounded rectangle", "Oval / Circle", "Line", "Arrow", "Double arrow", "Triangle", "Diamond", "Hexagon", "Pentagon", "Callout", "Text box")
         AlertDialog.Builder(this).setTitle("Insert shape")
-            .setItems(names) { _, which -> insertNativeShape(names[which]) }
+            .setItems(names) { _, which ->
+                showRangePlacementDialog("Place " + names[which], "Range") { anchorAddress ->
+                    insertNativeShape(names[which], anchorAddress)
+                }
+            }
             .setNegativeButton("Cancel", null).show()
     }
 
-    private fun insertNativeShape(kind: String) {
-        val anchorCell = cellViews[selected]
+    private var rangePlacementAtEnd = false
+
+    /** Start = first cell and End = last cell in row-major range order. */
+    private fun showRangePlacementDialog(title: String, fieldLabel: String, onResolved: (String) -> Unit) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        panel.addView(TextView(this).apply {
+            text = fieldLabel
+            textSize = 13f
+            setTextColor(themedColor(Color.rgb(35,70,50)))
+        })
+        val rangeInput = EditText(this).apply {
+            singleLine = true
+            textSize = 15f
+            hint = "e.g. A1:A20 or B2:F10"
+            setText(selectedRangeLabel?.takeIf { selectedRangeCells.isNotEmpty() } ?: selected)
+            setSelection(text.length)
+        }
+        panel.addView(rangeInput, LinearLayout.LayoutParams(-1, dp(48)))
+        panel.addView(TextView(this).apply {
+            text = "Add at"
+            textSize = 13f
+            setTextColor(themedColor(Color.rgb(35,70,50)))
+            setPadding(0, dp(8), 0, 0)
+        })
+        val placement = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val startChoice = RadioButton(this).apply { id = android.view.View.generateViewId(); text = "Start" }
+        val endChoice = RadioButton(this).apply { id = android.view.View.generateViewId(); text = "End" }
+        placement.addView(startChoice)
+        placement.addView(endChoice)
+        startChoice.isChecked = true
+        panel.addView(placement)
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(panel)
+            .setPositiveButton("Continue") { _, _ ->
+                val label = rangeInput.text.toString().trim()
+                val cells = parseCellRange(label)
+                if (cells.isEmpty()) {
+                    status.text = "Invalid range: " + label
+                    return@setPositiveButton
+                }
+                rangePlacementAtEnd = placement.checkedRadioButtonId == endChoice.id
+                val target = if (rangePlacementAtEnd) cells.last() else cells.first()
+                selectedRangeLabel = label
+                selectedRangeCells = cells
+                selected = target
+                cellName.text = target
+                formula.setText(data[target].orEmpty())
+                formula.setSelection(formula.text?.length ?: 0)
+                onResolved(target)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun insertNativeShape(kind: String, anchorAddress: String = selected) {
+        val anchorCell = cellViews[anchorAddress]
         if (anchorCell == null || !::drawingOverlay.isInitialized) {
             status.text = "Select a visible cell before inserting a shape"
             return
@@ -1944,7 +2006,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         resizingNativeShape = false
         drawingOverlay.invalidate()
         persistLastWorkbook()
-        status.text = "$kind inserted near $selected"
+        status.text = "$kind inserted at $anchorAddress"
     }
 
     private fun metadataForSave(): String {
@@ -2031,28 +2093,30 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             "Fractions" to listOf("½","⅓","⅔","¼","¾","⅛","⅜","⅝","⅞","¹","²","³","⁴","₁","₂","₃","₄"),
             "Legal & business" to listOf("©","®","™","§","¶","℠","№","℃","℉")
         )
-        val labels = symbols.keys.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Insert symbol")
-            .setItems(labels) { _, which ->
-                val category = labels[which]
-                val choices = symbols[category].orEmpty().toTypedArray()
-                AlertDialog.Builder(this)
-                    .setTitle(category)
-                    .setItems(choices) { _, index ->
-                        val current = formula.text?.toString().orEmpty()
-                        val cursor = formula.selectionStart.coerceAtLeast(0).coerceAtMost(current.length)
-                        val updated = current.substring(0, cursor) + choices[index] + current.substring(cursor)
-                        formula.setText(updated)
-                        formula.setSelection((cursor + choices[index].length).coerceAtMost(updated.length))
-                        formula.requestFocus()
-                        status.text = "Symbol inserted for $selected · press Enter to apply"
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        showRangePlacementDialog("Insert symbol", "Range") { targetAddress ->
+            val labels = symbols.keys.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Choose symbol category")
+                .setItems(labels) { _, which ->
+                    val category = labels[which]
+                    val choices = symbols[category].orEmpty().toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle(category)
+                        .setItems(choices) { _, index ->
+                            val current = formula.text?.toString().orEmpty()
+                            val symbol = choices[index]
+                            val updated = if (rangePlacementAtEnd) current + symbol else symbol + current
+                            formula.setText(updated)
+                            formula.setSelection(updated.length)
+                            formula.requestFocus()
+                            status.text = "Symbol added at " + (if (rangePlacementAtEnd) "end" else "start") + " of " + targetAddress + " · press Enter to apply"
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
     }
 
     private fun addRows(count: Int) {
