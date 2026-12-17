@@ -1062,6 +1062,9 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             formulaDisplayCache.clear()
             undoHistory.getOrPut(sheetName) { mutableListOf() }.add(data.toMap())
             redoHistory.getOrPut(sheetName) { mutableListOf() }.clear()
+            // A regular cell edit becomes the newest undo event; discard older symbol-only undo steps.
+            symbolUndoHistory.remove(sheetName)
+            symbolRedoHistory.remove(sheetName)
             rows.forEachIndexed { ri, row ->
                 row.forEachIndexed { ci, value ->
                     val address = "${colName(startCol + ci)}${startRow + ri}"
@@ -2834,6 +2837,9 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         // and avoids needless memory/CPU work on large workbooks.
         undoHistory.getOrPut(sheetName) { mutableListOf() }.add(data.toMap())
         redoHistory.getOrPut(sheetName) { mutableListOf() }.clear()
+        // A regular cell edit becomes the newest undo event; discard older symbol-only undo steps.
+        symbolUndoHistory.remove(sheetName)
+        symbolRedoHistory.remove(sheetName)
         if (value.isEmpty()) data.remove(address) else data[address]=value
     }
 
@@ -2910,6 +2916,9 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 val lastSeedValue = sourceValues.last()
                 undoHistory.getOrPut(sheetName) { mutableListOf() }.add(data.toMap())
                 redoHistory.getOrPut(sheetName) { mutableListOf() }.clear()
+                // A regular cell edit becomes the newest undo event; discard older symbol-only undo steps.
+                symbolUndoHistory.remove(sheetName)
+                symbolRedoHistory.remove(sheetName)
                 orderedTargets.forEachIndexed { index, pair ->
                     val (pos, address) = pair
                     if (address in sourceSet) return@forEachIndexed
