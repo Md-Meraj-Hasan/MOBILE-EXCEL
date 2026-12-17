@@ -35,7 +35,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
     private var rowCount = 50
-    private val colLimit = 26
+    // Start with A:Z and expand the worksheet viewport only when required.
+    private var colLimit = 26
+    private val maxSupportedColumns = 512
     private val sheets = linkedMapOf<String, MutableMap<String,String>>()
     private val styles = linkedMapOf<String, MutableMap<String, CellStyle>>()
     // OOXML merged ranges, keyed by worksheet name (e.g. A1:B3).
@@ -330,6 +332,8 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 .mapNotNull { Regex("[A-Z]+([0-9]+)").matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }
                 .maxOrNull() ?: 50
             rowCount = max(50, max(lastRow, lastMergeRow))
+            val restoredColumnCount = requiredColumnsForWorkbook(sheets, styles, mergedRangesBySheet)
+            ensureColumnCapacity(restoredColumnCount)
             val widths = List(colLimit) { c -> autoFitWidth(colName(c).length) }
             sheets.keys.forEach { name -> columnWidthsBySheet[name] = widths }
             true
@@ -894,6 +898,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             )
             "Insert" -> listOf(
                 "Insert 10 rows at selection" to { addRows(10) },
+                "Add column at right" to { addColumnAtRight() },
                 "Table tools…" to { tableMenu() },
                 "Table styles…" to { tableMenu() },
                 "Shapes…" to { showNativeShapesMenu() },
@@ -937,7 +942,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             "Clear selected cell" to "Clear",  "Paste range from clipboard" to "Paste Range",
              "Table tools…" to "Table",
             
-            "Insert 10 rows at selection" to "＋ 10 Rows", "Table tools…" to "Table", "Shapes…" to "Shapes", "Symbols…" to "Symbols", "AI Auto Fill…" to "AI-Fill", "Table styles…" to "Styles",
+            "Insert 10 rows at selection" to "＋ 10 Rows", "Add column at right" to "＋ Column", "Table tools…" to "Table", "Shapes…" to "Shapes", "Symbols…" to "Symbols", "AI Auto Fill…" to "AI-Fill", "Table styles…" to "Styles",
             "Sort column A → Z" to "Sort A→Z", "Filter column…" to "Filter", "Clear filter" to "Clear filter", "Find / Replace…" to "Find",
             "Workbook data range info" to "Range info", "Insert function…" to "ƒx Insert", "Formula help" to "ƒx Help",
             "Workbook info" to "Info", "Refresh current sheet formulas" to "↻ Refresh"
@@ -1036,12 +1041,13 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 status.text = "No table data found"
                 return
             }
-            if (startCol < 0 || startCol + maxCols > colLimit) {
+            if (startCol < 0 || startCol + maxCols > maxSupportedColumns) {
                 AlertDialog.Builder(this)
-                    .setMessage("Pasted data exceeds the ${colLimit}-column grid. Select an earlier starting column.")
+                    .setMessage("Pasted data exceeds the ${maxSupportedColumns}-column safety limit.")
                     .setPositiveButton("OK", null).showProfessional()
                 return
             }
+            ensureColumnCapacity(startCol + maxCols)
             if (startRow < 1 || startRow + rows.size - 1 > 10000) {
                 status.text = "Pasted data exceeds the 10,000-row safety limit"
                 return
@@ -4109,6 +4115,63 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         while(n>0) { val r=(n-1)%26; out=('A'.code+r).toChar()+out; n=(n-1)/26 }
         return out
     }
+
+    /** Expand the shared worksheet viewport without changing existing cell addresses or values. */
+    private fun ensureColumnCapacity(requiredColumns: Int) {
+        require(requiredColumns in 1..maxSupportedColumns) {
+            "Workbook needs $requiredColumns columns; Nice Excel supports up to $maxSupportedColumns."
+        }
+        if (requiredColumns <= colLimit) return
+        colLimit = requiredColumns
+        columnWidthsBySheet.keys.toList().forEach { name ->
+            val old = columnWidthsBySheet[name].orEmpty()
+            columnWidthsBySheet[name] = List(colLimit) { index ->
+                old.getOrNull(index) ?: autoFitWidth(colName(index).length)
+            }
+        }
+        lastColumnWidths = List(colLimit) { index ->
+            lastColumnWidths.getOrNull(index) ?: autoFitWidth(colName(index).length)
+        }
+        Log.i("NiceExcel", "COLUMN_CAPACITY_EXPANDED columns=$colLimit")
+    }
+
+    /** Add one blank column after the current rightmost worksheet column. */
+    private fun addColumnAtRight() {
+        if (colLimit >= maxSupportedColumns) {
+            Toast.makeText(this, "Column limit reached ($maxSupportedColumns)", Toast.LENGTH_LONG).show()
+            return
+        }
+        ensureColumnCapacity(colLimit + 1)
+        render()
+        status.text = "Added column ${colName(colLimit - 1)}"
+        Toast.makeText(this, "Added column ${colName(colLimit - 1)}", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun requiredColumnsForWorkbook(
+        cellSheets: Map<String, Map<String, String>>,
+        styleSheets: Map<String, Map<String, CellStyle>> = emptyMap(),
+        merges: Map<String, out List<String>> = emptyMap()
+    ): Int {
+        var required = 26
+        val pattern = Regex("^([A-Z]+)[0-9]+$", RegexOption.IGNORE_CASE)
+        (cellSheets.values + styleSheets.values).forEach { cells ->
+            cells.keys.forEach cellLoop@{ address ->
+                val match = pattern.matchEntire(address) ?: return@cellLoop
+                required = max(required, columnIndex(match.groupValues[1]) + 1)
+            }
+        }
+        merges.values.flatten().forEach { range ->
+            range.split(":").forEach mergeLoop@{ address ->
+                val match = pattern.matchEntire(address) ?: return@mergeLoop
+                required = max(required, columnIndex(match.groupValues[1]) + 1)
+            }
+        }
+        if (required > maxSupportedColumns) {
+            throw IllegalArgumentException("File contains $required columns; maximum supported is $maxSupportedColumns.")
+        }
+        return required
+    }
+
     private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
 
     /** Reset the three synchronized worksheet strips after loading a new workbook.
@@ -4516,6 +4579,8 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 // Excel workbook. Replace the old workbook state so stale Excel tabs/data
                 // cannot remain visible after importing a CSV.
                 val parsedRows = parseCsvDocument(csvText.removePrefix("\uFEFF"))
+                val csvColumnCount = parsedRows.maxOfOrNull { it.size } ?: 1
+                ensureColumnCapacity(csvColumnCount.coerceAtLeast(26))
                 val displayName = contentResolver.query(intent.data!!, null, null, null, null)?.use { cursor ->
                     val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                     if (nameIndex >= 0 && cursor.moveToFirst()) cursor.getString(nameIndex) else null
@@ -4535,7 +4600,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 selected = "A1"
                 val importedCells = mutableMapOf<String, String>()
                 parsedRows.take(10000).forEachIndexed { r, values ->
-                    values.take(colLimit).forEachIndexed { c, value ->
+                    values.forEachIndexed { c, value ->
                         if (value.isNotEmpty()) importedCells["${colName(c)}${r + 1}"] = value
                     }
                 }
@@ -4556,6 +4621,8 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 status.text = "CSV opened • $displayName"
             } else if(requestCode==14) {
                 val loaded = contentResolver.openInputStream(intent.data!!)?.use { XlsxCodec.read(it) } ?: error("Could not open workbook")
+                val importedColumnCount = requiredColumnsForWorkbook(loaded.sheets, loaded.styles, loaded.mergedRanges)
+                ensureColumnCapacity(importedColumnCount)
                 sheets.clear(); sheets.putAll(loaded.sheets)
                 styles.clear(); styles.putAll(loaded.styles)
                 mergedRangesBySheet.clear()
