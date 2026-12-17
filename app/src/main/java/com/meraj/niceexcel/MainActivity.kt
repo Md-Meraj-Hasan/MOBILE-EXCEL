@@ -461,7 +461,32 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             toolbar.addView(button, LinearLayout.LayoutParams(-2, -2))
         }
         menuScroll.addView(toolbar)
-        root.addView(menuScroll)
+
+        // Keep the section tabs scrollable, but pin Cell Refresh at the far right.
+        // The refresh control is a sibling of the scrolling tab strip, so it never moves.
+        val sectionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(themedColor(Color.rgb(17, 94, 57)))
+        }
+        sectionBar.addView(menuScroll, LinearLayout.LayoutParams(0, -2, 1f))
+        val cellRefreshButton = TextView(this).apply {
+            text = "⟳"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            contentDescription = "Refresh cells grid"
+            setTextColor(themedColor(Color.WHITE))
+            setPadding(dp(12), dp(2), dp(12), dp(2))
+            minWidth = dp(48)
+            minHeight = dp(44)
+            setOnClickListener { refreshCurrentSheetGrid() }
+            setOnLongClickListener {
+                Toast.makeText(this@MainActivity, "Refresh cells grid", Toast.LENGTH_SHORT).show()
+                true
+            }
+        }
+        sectionBar.addView(cellRefreshButton, LinearLayout.LayoutParams(-2, dp(44)))
+        root.addView(sectionBar, LinearLayout.LayoutParams(-1, -2))
 
         // The active section's tools stay in a slim horizontal row directly below the tabs.
         // This is part of the screen layout, not a dialog, so touching cells won't dismiss it.
