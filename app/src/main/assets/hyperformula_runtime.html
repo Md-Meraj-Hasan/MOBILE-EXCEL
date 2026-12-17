@@ -191,7 +191,7 @@
         if (before[address] === after[address]) continue;
         const pos = parseAddress(address);
         if (!pos || pos.row >= 10000 || pos.col >= 512) continue;
-        engine.setCellContents({ sheet: sheetId, row: pos.row, col: pos.col }, [[after[address] === undefined || after[address] === '' ? null : normalizeFormulaBooleans(after[address])]]);
+        engine.setCellContents({ sheet: sheetId, row: pos.row, col: pos.col }, [[after[address] === undefined || after[address] === '' ? null : normalizeExcelCompatibility(after[address])]]);
       }
     }
     previous = JSON.parse(JSON.stringify(sheets));
