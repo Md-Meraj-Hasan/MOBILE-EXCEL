@@ -138,11 +138,25 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         if (style != null) style.textColor else themedCellTextColor(Color.rgb(24, 32, 39))
 
     private fun updateSystemBars() {
-        // Black Theme must override the selected day-palette accent.
-        window.statusBarColor = if (darkMode) Color.BLACK
+        // Keep both Android system bars visually connected to the active app theme.
+        // The day palette uses a dark primary colour, so white system icons remain
+        // readable; Black Theme uses black bars with the same light-icon treatment.
+        val systemBarColor = if (darkMode) Color.BLACK
             else dayPalettes[dayPaletteIndex.coerceIn(dayPalettes.indices)].primary
-        window.navigationBarColor = if (darkMode) Color.BLACK else Color.rgb(20,30,40)
+
+        window.statusBarColor = systemBarColor
+        window.navigationBarColor = systemBarColor
+
+        // Explicitly use light (white) icons on the dark system-bar backgrounds.
+        // Clear stale light-bar flags that may have been left by another screen.
         window.decorView.systemUiVisibility = 0
+
+        // Prevent Android 10+ from applying a contrasting navigation scrim that
+        // would make the navigation area appear different from the selected theme.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
     }
 
     private fun toggleDarkTheme() {
