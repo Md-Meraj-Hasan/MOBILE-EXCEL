@@ -144,15 +144,19 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         val systemBarColor = if (darkMode) Color.BLACK
             else dayPalettes[dayPaletteIndex.coerceIn(dayPalettes.indices)].primary
 
-        window.statusBarColor = systemBarColor
-        window.navigationBarColor = systemBarColor
+        // On Android 11+ draw the system-bar colour behind transparent bars;
+        // the screen container paints the same colour into the protected inset areas.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+        } else {
+            window.statusBarColor = systemBarColor
+            window.navigationBarColor = systemBarColor
+        }
 
-        // Explicitly use light (white) icons on the dark system-bar backgrounds.
-        // Clear stale light-bar flags that may have been left by another screen.
+        // The bars are dark, so retain white status/navigation icons.
         window.decorView.systemUiVisibility = 0
 
-        // Prevent Android 10+ from applying a contrasting navigation scrim that
-        // would make the navigation area appear different from the selected theme.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
@@ -304,6 +308,11 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         val themePrefs = getSharedPreferences("niceexcel_theme", MODE_PRIVATE)
         dayPaletteIndex = themePrefs.getInt("day_palette_index", getPreferences(MODE_PRIVATE).getInt("day_palette_index", 2)).coerceIn(dayPalettes.indices)
         darkMode = themePrefs.getBoolean("dark_mode", false)
+        // Android 15 enforces edge-to-edge for targetSdk 35. Handle system and
+        // keyboard insets explicitly so the worksheet UI stays in the usable area.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
         updateSystemBars()
         themePrefs.edit().putInt("day_palette_primary", dayPalettes[dayPaletteIndex].primary).apply()
         if (!restoreLastWorkbook()) {
@@ -801,7 +810,35 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         root.addView(sheetTabsScroll, LinearLayout.LayoutParams(-1, -2))
         status=TextView(this).apply { text="Ready • Offline workbook"; textSize=12f; setTextColor(themedColor(Color.WHITE)); setPadding(dp(10),dp(7),dp(10),dp(7)); setBackgroundColor(if (darkMode) Color.rgb(5,9,18) else Color.rgb(20,30,40)) }
         root.addView(status)
-        setContentView(root)
+        // Keep all app controls between the Android status and navigation bars.
+        // On Android 11+ edge-to-edge is enabled explicitly, and these insets are
+        // applied to an outer container rather than shrinking or clipping the grid.
+        val systemBarColor = if (darkMode) Color.BLACK
+            else dayPalettes[dayPaletteIndex.coerceIn(dayPalettes.indices)].primary
+        val screenContainer = FrameLayout(this).apply {
+            setBackgroundColor(systemBarColor)
+            addView(root, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            screenContainer.setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() or
+                        android.view.WindowInsets.Type.displayCutout()
+                )
+                val imeBottom = if (insets.isVisible(android.view.WindowInsets.Type.ime())) {
+                    insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+                } else 0
+                view.setPadding(0, bars.top, 0, maxOf(bars.bottom, imeBottom))
+                insets
+            }
+        }
+        setContentView(screenContainer)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            screenContainer.requestApplyInsets()
+        }
         // Save inline edits when the keyboard is dismissed (including Android navigation Back).
         // Capture the current edit-session token: a delayed callback from an old editor must
         // never commit a newer editor opened while the IME was animating closed/open.
