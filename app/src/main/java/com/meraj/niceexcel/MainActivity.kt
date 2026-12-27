@@ -456,9 +456,9 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         }
         listOf("File", "Home", "Insert", "Format", "Data", "View").forEach { label ->
             val button = tool(label) { showTopMenu(label) }.apply {
-                textSize = 13f
-                minHeight = dp(34)
-                setPadding(dp(12), dp(8), dp(12), dp(8))
+                textSize = 15f
+                minHeight = dp(40)
+                setPadding(dp(14), dp(9), dp(14), dp(9))
                 background = roundedToolbarBackground(
                     if (label == activeTopSection) themedColor(Color.rgb(209, 250, 229)) else themedColor(Color.rgb(17, 94, 57)),
                     if (label == activeTopSection) themedColor(Color.rgb(209, 250, 229)) else themedColor(Color.rgb(17, 94, 57)),
@@ -540,11 +540,11 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         toolScroll.visibility = android.view.View.GONE
 
         val formulaBar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(6),dp(4),dp(6),dp(4)); setBackgroundColor(themedSurface(Color.rgb(255,255,255))) }
-        cellName=TextView(this).apply { text=selected; textSize=14f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER; setTextColor(if (darkMode) Color.WHITE else themedColor(Color.rgb(17,94,57))); setPadding(dp(10),dp(11),dp(10),dp(11)); setBackgroundColor(themedSurface(Color.rgb(225,242,232))) }
+        cellName=TextView(this).apply { text=selected; textSize=16f; typeface=Typeface.DEFAULT_BOLD; gravity=Gravity.CENTER; setTextColor(if (darkMode) Color.WHITE else themedColor(Color.rgb(17,94,57))); setPadding(dp(10),dp(11),dp(10),dp(11)); setBackgroundColor(themedSurface(Color.rgb(225,242,232))) }
         formulaBar.addView(cellName)
         formula=EditText(this).apply {
             setSingleLine(true)
-            textSize = 14f
+            textSize = 16f
             hint = "Enter value or formula"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -595,7 +595,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             }
         }
         formulaBar.addView(formula,LinearLayout.LayoutParams(0,-2,1f))
-        formulaBar.addView(TextView(this).apply { text="ƒx ▾"; textSize=12f; setTextColor(if (darkMode) Color.WHITE else themedColor(Color.rgb(17,94,57))); setPadding(dp(7),dp(10),dp(7),dp(10)); setOnClickListener { formulaPickerMenu() } })
+        formulaBar.addView(TextView(this).apply { text="ƒx ▾"; textSize=14f; setTextColor(if (darkMode) Color.WHITE else themedColor(Color.rgb(17,94,57))); setPadding(dp(7),dp(10),dp(7),dp(10)); setOnClickListener { formulaPickerMenu() } })
         root.addView(formulaBar)
 
         // Keep the column letters and worksheet row 1 outside the vertical scroller.
@@ -808,7 +808,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         }
         sheetTabsScroll.addView(sheetTabs)
         root.addView(sheetTabsScroll, LinearLayout.LayoutParams(-1, -2))
-        status=TextView(this).apply { text="Ready • Offline workbook"; textSize=12f; setTextColor(themedColor(Color.WHITE)); setPadding(dp(10),dp(7),dp(10),dp(7)); setBackgroundColor(if (darkMode) Color.rgb(5,9,18) else Color.rgb(20,30,40)) }
+        status=TextView(this).apply { text="Ready • Offline workbook"; textSize=14f; setTextColor(themedColor(Color.WHITE)); setPadding(dp(10),dp(7),dp(10),dp(7)); setBackgroundColor(if (darkMode) Color.rgb(5,9,18) else Color.rgb(20,30,40)) }
         root.addView(status)
         // Keep all app controls between the Android status and navigation bars.
         // On Android 11+ edge-to-edge is enabled explicitly, and these insets are
@@ -1060,7 +1060,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             val button = TextView(this).apply {
                 text = label
                 contentDescription = item.first
-                textSize = 10.5f
+                textSize = 13.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -1076,7 +1076,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                 isFocusable = true
                 setOnClickListener { item.second.invoke() }
             }
-            ribbonTools.addView(button, LinearLayout.LayoutParams(-2, dp(32)).apply {
+            ribbonTools.addView(button, LinearLayout.LayoutParams(-2, dp(38)).apply {
                 marginEnd = dp(6)
             })
         }
@@ -1226,10 +1226,10 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
     }
 
     private fun tool(label:String, action:()->Unit)=TextView(this).apply {
-        text=label; textSize=14f; gravity=Gravity.CENTER; setTextColor(themedColor(Color.WHITE)); setPadding(dp(9),dp(9),dp(9),dp(9)); setOnClickListener { action() }
+        text=label; textSize=15f; gravity=Gravity.CENTER; setTextColor(themedColor(Color.WHITE)); setPadding(dp(9),dp(9),dp(9),dp(9)); setOnClickListener { action() }
     }
     private fun ribbonButton(label:String, action:()->Unit)=TextView(this).apply {
-        text=label; textSize=12f; gravity=Gravity.CENTER; setTextColor(themedColor(Color.rgb(34,75,54))); setBackgroundColor(themedColor(Color.rgb(236,246,239))); setOnClickListener { action() }
+        text=label; textSize=14f; gravity=Gravity.CENTER; setTextColor(themedColor(Color.rgb(34,75,54))); setBackgroundColor(themedColor(Color.rgb(236,246,239))); setOnClickListener { action() }
     }
 
     /** Update only the affected cell views after formatting; avoid touching the whole 1,300-cell grid. */
@@ -1240,7 +1240,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             val text = gridDisplayWithSymbols(address)
             val match = Regex("^([A-Z]+)(\\d+)$").matchEntire(address)
             val col = match?.groupValues?.get(1)?.let { columnIndex(it) } ?: -1
-            if (col in lastColumnWidths.indices && text.length * 7 + 18 > lastColumnWidths[col]) {
+            if (col in lastColumnWidths.indices && text.length * 8 + 20 > lastColumnWidths[col]) {
                 needsFullLayout = true
             }
             view.text = text
@@ -1776,7 +1776,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         val match = Regex("^([A-Z]+)(\\d+)$").matchEntire(address) ?: return false
         val col = columnIndex(match.groupValues[1])
         val currentWidth = lastColumnWidths.getOrNull(col) ?: return false
-        if (longestLineLength(editedText) * 7 + 18 > currentWidth) return false
+        if (longestLineLength(editedText) * 8 + 20 > currentWidth) return false
         val editedView = cellViews[address] ?: return false
         editedView.text = editedText
         var requiresLayout = false
@@ -1786,7 +1786,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             val formulaText = gridDisplay(formulaAddress)
             val formulaMatch = Regex("^([A-Z]+)(\\d+)$").matchEntire(formulaAddress) ?: return@forEach
             val formulaCol = columnIndex(formulaMatch.groupValues[1])
-            if (longestLineLength(formulaText) * 7 + 18 > (lastColumnWidths.getOrNull(formulaCol) ?: 0)) {
+            if (longestLineLength(formulaText) * 8 + 20 > (lastColumnWidths.getOrNull(formulaCol) ?: 0)) {
                 requiresLayout = true
             } else {
                 cellViews[formulaAddress]?.text = formulaText
@@ -1805,7 +1805,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
      * platform integer limit to avoid arithmetic overflow on pathological cell text.
      */
     private fun autoFitWidth(characterCount: Int): Int {
-        val width = characterCount.toLong() * 7L + 18L
+        val width = characterCount.toLong() * 8L + 20L
         return max(28, width.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
     }
 
@@ -1867,8 +1867,8 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
     private fun defaultCellFontSizeSp(): Float {
         val metrics = resources.displayMetrics
         val widthDp = metrics.widthPixels / metrics.density
-        val scale = (widthDp / 360f).coerceIn(1.0f, 1.22f)
-        return 14f * scale
+        val scale = (widthDp / 360f).coerceIn(1.0f, 1.16f)
+        return 16f * scale
     }
 
     private fun rowTextLineHeightDp(): Int {
@@ -1882,7 +1882,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
 
     private fun rowHeightForLines(lines: Int): Int {
         val safeLines = lines.coerceIn(1, 6)
-        return 24 + (safeLines - 1) * rowTextLineHeightDp()
+        return 30 + (safeLines - 1) * rowTextLineHeightDp()
     }
 
     private fun rowHeightPx(row: Int): Int = rowHeightForLines(rowLineCount(row))
@@ -1938,7 +1938,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
                     readableCellTextColor(key, null)
                 }
             )
-            textSize = st?.fontSize ?: 13f
+            textSize = st?.fontSize ?: defaultCellFontSizeSp()
             typeface = Typeface.create(Typeface.DEFAULT, (if (st?.bold == true || header) Typeface.BOLD else Typeface.NORMAL) or (if (st?.italic == true) Typeface.ITALIC else Typeface.NORMAL))
             paint.isUnderlineText = st?.underline == true
             gravity = st?.alignment ?: if(header||key==null) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
@@ -1999,7 +1999,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
         sheetTabs.removeAllViews()
         sheets.keys.toList().forEach { name ->
             val t=TextView(this).apply {
-                text=name; textSize=13f; gravity=Gravity.CENTER; setPadding(dp(15),dp(9),dp(15),dp(9))
+                text=name; textSize=15f; gravity=Gravity.CENTER; setPadding(dp(15),dp(9),dp(15),dp(9))
                 setTextColor(if(name==sheetName) themedColor(Color.WHITE) else themedColor(Color.rgb(35,70,50)))
                 setBackgroundColor(if(name==sheetName) themedColor(Color.rgb(17,94,57)) else themedSurface(Color.rgb(213,229,218)))
                 setOnClickListener {
