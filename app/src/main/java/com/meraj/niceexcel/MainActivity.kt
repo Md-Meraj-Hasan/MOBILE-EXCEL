@@ -1254,7 +1254,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             // with black/white based on fill contrast. Theme colour is only for
             // cells without a saved style.
             view.setTextColor(readableCellTextColor(address, st))
-            view.textSize = st?.fontSize ?: 13f
+            view.textSize = st?.fontSize ?: defaultCellFontSizeSp()
             view.typeface = Typeface.create(
                 Typeface.DEFAULT,
                 (if (st?.bold == true) Typeface.BOLD else Typeface.NORMAL) or
@@ -1464,7 +1464,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             val st = sheetStyles[address]
             // Keep a deliberately selected font colour exactly as chosen.
             view.setTextColor(readableCellTextColor(address, st))
-            view.textSize = st?.fontSize ?: 13f
+            view.textSize = st?.fontSize ?: defaultCellFontSizeSp()
             view.typeface = Typeface.create(
                 Typeface.DEFAULT,
                 (if (st?.bold == true) Typeface.BOLD else Typeface.NORMAL) or
@@ -1529,7 +1529,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             if (blankSheet) {
                 if (view.text.isNotEmpty()) view.text = ""
                 if (view.currentTextColor != themedCellTextColor(Color.rgb(24, 32, 39))) view.setTextColor(themedCellTextColor(Color.rgb(24, 32, 39)))
-                if (view.textSize != 13f) view.textSize = 13f
+                if (view.textSize != defaultCellFontSizeSp()) view.textSize = defaultCellFontSizeSp()
                 if (view.typeface?.style != Typeface.NORMAL) view.typeface = Typeface.DEFAULT
                 if (view.paint.isUnderlineText) view.paint.isUnderlineText = false
                 val defaultGravity = Gravity.CENTER_VERTICAL or Gravity.START
@@ -1547,7 +1547,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
             // Do not let dark-theme conversion override an explicit cell font colour.
             val textColor = readableCellTextColor(address, st)
             if (view.currentTextColor != textColor) view.setTextColor(textColor)
-            val textSize = st?.fontSize ?: 13f
+            val textSize = st?.fontSize ?: defaultCellFontSizeSp()
             if (view.textSize != textSize) view.textSize = textSize
             val style = (if (st?.bold == true) Typeface.BOLD else Typeface.NORMAL) or
                 (if (st?.italic == true) Typeface.ITALIC else Typeface.NORMAL)
@@ -1858,9 +1858,22 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
     // The 24dp single-line row already contains the desired top/bottom inset.
     // For multiline rows, add only the measured rendered text-line advance (not an
     // arbitrary fixed height). This keeps the free space around the text unchanged.
+    /**
+     * Readable default worksheet typography scaled to the actual phone width.
+     * TextView.textSize is expressed in sp; explicit workbook/user font sizes
+     * remain untouched. Keep the base legible on compact phones and enlarge
+     * it modestly on wider devices.
+     */
+    private fun defaultCellFontSizeSp(): Float {
+        val metrics = resources.displayMetrics
+        val widthDp = metrics.widthPixels / metrics.density
+        val scale = (widthDp / 360f).coerceIn(1.0f, 1.22f)
+        return 14f * scale
+    }
+
     private fun rowTextLineHeightDp(): Int {
         val paint = android.graphics.Paint().apply {
-            textSize = 13f * resources.displayMetrics.scaledDensity
+            textSize = defaultCellFontSizeSp() * resources.displayMetrics.scaledDensity
         }
         val metrics = paint.fontMetricsInt
         val lineHeightPx = ((metrics.descent - metrics.ascent) * 0.97f).toInt()
@@ -1901,7 +1914,7 @@ DayPalette("Black", Color.rgb(24,28,36), Color.rgb(238,238,238), Color.rgb(20,20
 
     private fun makeCell(value:String,width:Int,header:Boolean,key:String?,cellHeight:Int = 24):TextView {
         val tv=TextView(this).apply {
-            text=value; textSize=13f; gravity=if(header||key==null) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
+            text=value; textSize=defaultCellFontSizeSp(); gravity=if(header||key==null) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
             setSingleLine(false)
             val cellRow = key?.let { Regex("^[A-Z]+(\\d+)$").matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }
             maxLines = if (cellRow != null) rowLineCount(cellRow) else 1
